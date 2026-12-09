@@ -1,0 +1,6 @@
+CREATE TABLE IF NOT EXISTS groups (id SERIAL PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+CREATE TABLE IF NOT EXISTS models (id SERIAL PRIMARY KEY, name TEXT NOT NULL UNIQUE, group_id INTEGER REFERENCES groups(id));
+CREATE TABLE IF NOT EXISTS locations (id SERIAL PRIMARY KEY, name TEXT NOT NULL, kind TEXT NOT NULL CHECK (kind IN ('auditorium','cabinet','shelf','cell')), parent_id INTEGER REFERENCES locations(id), active BOOLEAN NOT NULL DEFAULT TRUE);
+CREATE TABLE IF NOT EXISTS stock_types (id SERIAL PRIMARY KEY, name TEXT NOT NULL, group_id INTEGER UNIQUE REFERENCES groups(id), model_id INTEGER UNIQUE REFERENCES models(id), CHECK ((group_id IS NULL) <> (model_id IS NULL)));
+CREATE TABLE IF NOT EXISTS balances (stock_type_id INTEGER NOT NULL REFERENCES stock_types(id), location_id INTEGER NOT NULL REFERENCES locations(id), quantity INTEGER NOT NULL CHECK (quantity >= 0), PRIMARY KEY(stock_type_id,location_id));
+CREATE TABLE IF NOT EXISTS operations (id BIGSERIAL PRIMARY KEY, created_at TIMESTAMPTZ NOT NULL DEFAULT now(), kind TEXT NOT NULL, person TEXT, department TEXT, room TEXT, returned_model_id INTEGER REFERENCES models(id), issued_model_id INTEGER REFERENCES models(id), stock_type_id INTEGER REFERENCES stock_types(id), location_id INTEGER REFERENCES locations(id), quantity INTEGER NOT NULL DEFAULT 1, note TEXT);

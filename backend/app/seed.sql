@@ -1,0 +1,5 @@
+INSERT INTO groups(name) VALUES ('285A / 325 / CB435A / CB436A / 712 / 725'), ('CF208F / CF280A / CE505A'), ('Q2612A / FX10 / 703'), ('CF283A / CF283X / 737'), ('278A / 728'), ('N2375 / 2335'), ('C4092A / EP22') ON CONFLICT DO NOTHING;
+INSERT INTO models(name,group_id) SELECT item, groups.id FROM groups CROSS JOIN LATERAL unnest(string_to_array(groups.name, ' / ')) AS item ON CONFLICT DO NOTHING;
+INSERT INTO models(name) VALUES ('TK1200'),('TK1150'),('211'),('CF230X'),('CF259X'),('1170'),('TL5120'),('TN1075'),('211EV'),('5949A'),('7115A'),('3160'),('D111'),('D108S'),('TLR5220'),('C4092A'),('EP22'),('106A'),('219A'),('218A'),('3130'),('DL5120 (drum)'),('1110'),('D108C'),('1210D1'),('2010D3'),('1610D1'),('ML2010D1'),('D101') ON CONFLICT DO NOTHING;
+INSERT INTO locations(name,kind) SELECT 'КДЦ','auditorium' WHERE NOT EXISTS (SELECT 1 FROM locations WHERE name='КДЦ' AND kind='auditorium');
+INSERT INTO locations(name,kind) SELECT 'Вторая аудитория','auditorium' WHERE NOT EXISTS (SELECT 1 FROM locations WHERE name='Вторая аудитория' AND kind='auditorium');
