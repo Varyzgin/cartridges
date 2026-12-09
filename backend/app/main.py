@@ -27,14 +27,14 @@ async def lifespan(app):
         c.execute((ROOT / 'schema.sql').read_text())
         if not c.execute("SELECT 1 FROM information_schema.columns WHERE table_name='balances' AND column_name='stock_type_id'").fetchone():
             raise RuntimeError('Старая схема базы. Пересоздайте базу по инструкции в README.')
+        c.execute('ALTER TABLE models ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE')
+        c.execute('ALTER TABLE stock_types ADD COLUMN IF NOT EXISTS active BOOLEAN NOT NULL DEFAULT TRUE')
         c.execute('ALTER TABLE locations ADD COLUMN IF NOT EXISTS sort_order INTEGER NOT NULL DEFAULT 0')
         c.execute('ALTER TABLE locations ADD COLUMN IF NOT EXISTS width_weight DOUBLE PRECISION NOT NULL DEFAULT 1')
         c.execute('ALTER TABLE locations ADD COLUMN IF NOT EXISTS is_refill BOOLEAN NOT NULL DEFAULT FALSE')
         c.execute("CREATE UNIQUE INDEX IF NOT EXISTS unique_room_name ON locations (lower(btrim(name))) WHERE kind='auditorium' AND active")
         c.execute('CREATE UNIQUE INDEX IF NOT EXISTS one_refill_shelf ON locations (is_refill) WHERE is_refill')
         c.execute('CREATE TABLE IF NOT EXISTS refill_balances (model_id INTEGER NOT NULL REFERENCES models(id), shelf_id INTEGER NOT NULL REFERENCES locations(id), quantity INTEGER NOT NULL CHECK(quantity >= 0), PRIMARY KEY(model_id,shelf_id))')
-        if not c.execute('SELECT 1 FROM locations LIMIT 1').fetchone():
-            c.execute((ROOT / 'seed.sql').read_text())
         c.execute('INSERT INTO stock_types(name,group_id) SELECT name,id FROM groups ON CONFLICT(group_id) DO NOTHING')
         c.execute('INSERT INTO stock_types(name,model_id) SELECT name,id FROM models WHERE group_id IS NULL ON CONFLICT(model_id) DO NOTHING')
     yield
@@ -70,6 +70,9 @@ def admin(request: Request):
     if request.method not in ('GET', 'HEAD') and origin and origin != str(request.base_url).rstrip('/'):
         raise HTTPException(403, 'Недопустимый источник запроса')
 
+from app.catalog.routes import catalog_router
+app.include_router(catalog_router(db, admin))
+
 @app.get('/')
 def index(request: Request): return render_page('index.html' if 'room' in request.query_params else 'overview.html')
 
@@ -95,7 +98,7 @@ def logout(request: Request):
 
 @app.get('/api/models')
 def models():
-    with db() as c: return c.execute('SELECT m.*, g.name AS group_name, st.id AS stock_type_id, st.name AS stock_name FROM models m LEFT JOIN groups g ON g.id=m.group_id JOIN stock_types st ON st.group_id=m.group_id OR st.model_id=m.id ORDER BY m.name').fetchall()
+    with db() as c: return c.execute('SELECT m.*, g.name AS group_name, st.id AS stock_type_id, st.name AS stock_name FROM models m LEFT JOIN groups g ON g.id=m.group_id JOIN stock_types st ON st.active AND (st.group_id=m.group_id OR st.model_id=m.id) WHERE m.active ORDER BY m.name').fetchall()
 
 @app.get('/api/locations')
 def locations():
@@ -117,7 +120,7 @@ def overview():
             LEFT JOIN locations s ON s.id=l.parent_id AND s.active AND NOT s.is_refill
             LEFT JOIN locations ca ON ca.id=s.parent_id AND ca.active
             LEFT JOIN locations a ON a.id=ca.parent_id AND a.active
-            GROUP BY st.id ORDER BY st.name''').fetchall()
+            GROUP BY st.id HAVING st.active AND (st.model_id IS NOT NULL OR EXISTS (SELECT 1 FROM models member WHERE member.group_id=st.group_id AND member.active)) ORDER BY st.name''').fetchall()
 
 def room_name(value: str) -> str:
     name = ' '.join(value.split())
@@ -130,10 +133,10 @@ def available(model_id: int, compatible: bool = False):
     with db() as c:
         return c.execute('''SELECT selected.id AS model_id, st.id AS stock_type_id, st.name AS model,
           l.id AS location_id,l.name AS cell,s.name AS shelf,cab.name AS cabinet,a.name AS auditorium,b.quantity
-          FROM models selected JOIN stock_types st ON st.group_id=selected.group_id OR st.model_id=selected.id
+          FROM models selected JOIN stock_types st ON st.active AND (st.group_id=selected.group_id OR st.model_id=selected.id)
           JOIN balances b ON b.stock_type_id=st.id JOIN locations l ON l.id=b.location_id
           JOIN locations s ON s.id=l.parent_id JOIN locations cab ON cab.id=s.parent_id JOIN locations a ON a.id=cab.parent_id
-          WHERE selected.id=%s AND b.quantity>0 AND l.active AND s.active AND cab.active AND a.active AND NOT s.is_refill
+          WHERE selected.id=%s AND selected.active AND b.quantity>0 AND l.active AND s.active AND cab.active AND a.active AND NOT s.is_refill
           ORDER BY a.name, cab.name, s.name, l.name''', (model_id,)).fetchall()
 
 class Operation(BaseModel):
@@ -161,7 +164,7 @@ def operate(data: Operation):
             if data.kind in ('issue','replace') and not c.execute("SELECT 1 FROM locations l JOIN locations s ON s.id=l.parent_id JOIN locations ca ON ca.id=s.parent_id WHERE l.id=%s AND ca.parent_id=%s",(data.location_id,data.auditorium_id)).fetchone():
                 raise HTTPException(400,'Выберите ячейку в аудитории этой формы')
         requested_model = data.returned_model_id if data.kind in ('return', 'replace') else data.issued_model_id
-        stock_type = c.execute('''SELECT st.id FROM stock_types st JOIN models m ON st.group_id=m.group_id OR st.model_id=m.id WHERE m.id=%s''', (requested_model,)).fetchone()
+        stock_type = c.execute('''SELECT st.id FROM stock_types st JOIN models m ON st.active AND (st.group_id=m.group_id OR st.model_id=m.id) WHERE m.id=%s AND m.active''', (requested_model,)).fetchone()
         if not stock_type: raise HTTPException(400, 'Модель не найдена')
         if not c.execute("""SELECT 1 FROM balances b JOIN locations l ON l.id=b.location_id JOIN locations s ON s.id=l.parent_id JOIN locations ca ON ca.id=s.parent_id JOIN locations a ON a.id=ca.parent_id WHERE b.stock_type_id=%s AND l.active AND s.active AND ca.active AND a.active AND NOT s.is_refill LIMIT 1""", (stock_type['id'],)).fetchone():
             raise HTTPException(409, 'Для этой группы не назначена ячейка. Обратитесь в IT.')
@@ -174,7 +177,7 @@ def operate(data: Operation):
             ok = c.execute('SELECT 1 FROM models a JOIN models b ON a.id=b.id OR (a.group_id IS NOT NULL AND a.group_id=b.group_id) WHERE a.id=%s AND b.id=%s', (data.returned_model_id,data.issued_model_id)).fetchone()
             if not ok: raise HTTPException(400, 'Модели не входят в одну группу замены')
         if data.kind in ('issue','replace'):
-            result = c.execute('''UPDATE balances SET quantity=quantity-1 WHERE stock_type_id=(SELECT st.id FROM stock_types st JOIN models m ON st.group_id=m.group_id OR st.model_id=m.id WHERE m.id=%s) AND location_id=%s AND quantity>0
+            result = c.execute('''UPDATE balances SET quantity=quantity-1 WHERE stock_type_id=(SELECT st.id FROM stock_types st JOIN models m ON st.active AND (st.group_id=m.group_id OR st.model_id=m.id) WHERE m.id=%s AND m.active) AND location_id=%s AND quantity>0
               AND EXISTS (SELECT 1 FROM locations l JOIN locations s ON s.id=l.parent_id JOIN locations ca ON ca.id=s.parent_id JOIN locations a ON a.id=ca.parent_id WHERE l.id=balances.location_id AND l.active AND s.active AND ca.active AND a.active AND NOT s.is_refill) RETURNING quantity''', (data.issued_model_id,data.location_id)).fetchone()
             if not result: raise HTTPException(409, 'Картридж уже недоступен. Обновите варианты.')
         if data.kind in ('return','replace'):
@@ -315,11 +318,11 @@ def stock(data: Stock, request: Request):
     if not data.note.strip(): raise HTTPException(400, 'Укажите причину')
     with db() as c:
         if not c.execute("SELECT 1 FROM locations l JOIN locations s ON s.id=l.parent_id WHERE l.id=%s AND l.kind='cell' AND l.active AND s.active AND NOT s.is_refill",(data.location_id,)).fetchone(): raise HTTPException(400,'Выберите обычную ячейку для готовых картриджей')
-        if not c.execute('SELECT 1 FROM models WHERE id=%s',(data.model_id,)).fetchone(): raise HTTPException(400,'Модель не найдена')
-        c.execute('SELECT pg_advisory_xact_lock(%s,%s)', (c.execute('SELECT st.id FROM stock_types st JOIN models m ON st.group_id=m.group_id OR st.model_id=m.id WHERE m.id=%s',(data.model_id,)).fetchone()['id'],data.location_id))
-        old=c.execute('SELECT quantity FROM balances WHERE stock_type_id=(SELECT st.id FROM stock_types st JOIN models m ON st.group_id=m.group_id OR st.model_id=m.id WHERE m.id=%s) AND location_id=%s FOR UPDATE',(data.model_id,data.location_id)).fetchone()
+        if not c.execute('SELECT 1 FROM models WHERE id=%s AND active',(data.model_id,)).fetchone(): raise HTTPException(400,'Модель не найдена')
+        c.execute('SELECT pg_advisory_xact_lock(%s,%s)', (c.execute('SELECT st.id FROM stock_types st JOIN models m ON st.active AND (st.group_id=m.group_id OR st.model_id=m.id) WHERE m.id=%s',(data.model_id,)).fetchone()['id'],data.location_id))
+        old=c.execute('SELECT quantity FROM balances WHERE stock_type_id=(SELECT st.id FROM stock_types st JOIN models m ON st.active AND (st.group_id=m.group_id OR st.model_id=m.id) WHERE m.id=%s AND m.active) AND location_id=%s FOR UPDATE',(data.model_id,data.location_id)).fetchone()
         before=old['quantity'] if old else 0
-        c.execute('INSERT INTO balances(stock_type_id,location_id,quantity) VALUES ((SELECT st.id FROM stock_types st JOIN models m ON st.group_id=m.group_id OR st.model_id=m.id WHERE m.id=%s),%s,%s) ON CONFLICT(stock_type_id,location_id) DO UPDATE SET quantity=excluded.quantity',(data.model_id,data.location_id,data.quantity))
+        c.execute('INSERT INTO balances(stock_type_id,location_id,quantity) VALUES ((SELECT st.id FROM stock_types st JOIN models m ON st.active AND (st.group_id=m.group_id OR st.model_id=m.id) WHERE m.id=%s AND m.active),%s,%s) ON CONFLICT(stock_type_id,location_id) DO UPDATE SET quantity=excluded.quantity',(data.model_id,data.location_id,data.quantity))
         c.execute("INSERT INTO operations(kind,issued_model_id,location_id,quantity,note) VALUES ('adjustment',%s,%s,%s,%s)",(data.model_id,data.location_id,abs(data.quantity-before),f'{before} → {data.quantity}: {data.note.strip()}'))
     return {'ok':True}
 
@@ -335,9 +338,10 @@ def move_stock(data: MoveStock, request: Request):
     if data.source_id == data.destination_id:
         raise HTTPException(400, 'Выберите другую ячейку назначения')
     with db() as c:
+        if not c.execute('SELECT 1 FROM models WHERE id=%s AND active',(data.model_id,)).fetchone(): raise HTTPException(400,'Модель не найдена')
         # Match the locking used by stock corrections and order locks consistently.
         for location_id in sorted((data.source_id, data.destination_id)):
-            c.execute('SELECT pg_advisory_xact_lock(%s,%s)', (c.execute('SELECT st.id FROM stock_types st JOIN models m ON st.group_id=m.group_id OR st.model_id=m.id WHERE m.id=%s',(data.model_id,)).fetchone()['id'], location_id))
+            c.execute('SELECT pg_advisory_xact_lock(%s,%s)', (c.execute('SELECT st.id FROM stock_types st JOIN models m ON st.active AND (st.group_id=m.group_id OR st.model_id=m.id) WHERE m.id=%s',(data.model_id,)).fetchone()['id'], location_id))
         places = c.execute('''SELECT l.id, concat_ws(' → ', a.name, ca.name, s.name, l.name) AS path
             FROM locations l JOIN locations s ON s.id=l.parent_id
             JOIN locations ca ON ca.id=s.parent_id JOIN locations a ON a.id=ca.parent_id
@@ -346,10 +350,10 @@ def move_stock(data: MoveStock, request: Request):
         paths = {p['id']: p['path'] for p in places}
         if len(paths) != 2: raise HTTPException(400, 'Выберите две доступные ячейки')
         changed = c.execute('''UPDATE balances SET quantity=quantity-%s
-            WHERE stock_type_id=(SELECT st.id FROM stock_types st JOIN models m ON st.group_id=m.group_id OR st.model_id=m.id WHERE m.id=%s) AND location_id=%s AND quantity >= %s RETURNING quantity''',
+            WHERE stock_type_id=(SELECT st.id FROM stock_types st JOIN models m ON st.active AND (st.group_id=m.group_id OR st.model_id=m.id) WHERE m.id=%s AND m.active) AND location_id=%s AND quantity >= %s RETURNING quantity''',
             (data.quantity,data.model_id,data.source_id,data.quantity)).fetchone()
         if not changed: raise HTTPException(409, 'Недостаточно картриджей в исходной ячейке. Обновите данные.')
-        c.execute('''INSERT INTO balances(stock_type_id,location_id,quantity) VALUES ((SELECT st.id FROM stock_types st JOIN models m ON st.group_id=m.group_id OR st.model_id=m.id WHERE m.id=%s),%s,%s)
+        c.execute('''INSERT INTO balances(stock_type_id,location_id,quantity) VALUES ((SELECT st.id FROM stock_types st JOIN models m ON st.active AND (st.group_id=m.group_id OR st.model_id=m.id) WHERE m.id=%s AND m.active),%s,%s)
             ON CONFLICT(stock_type_id,location_id) DO UPDATE SET quantity=balances.quantity+excluded.quantity''',
             (data.model_id,data.destination_id,data.quantity))
         c.execute("INSERT INTO operations(kind,issued_model_id,location_id,quantity,note) VALUES ('move',%s,%s,%s,%s)",
@@ -386,12 +390,12 @@ def history(request: Request, page: int = 1, limit: int = 20):
 @app.get('/api/admin/balances')
 def balances(request: Request):
     admin(request)
-    with db() as c: return c.execute('''SELECT st.id AS stock_type_id,l.id AS location_id,st.name AS model,st.name AS group_name,a.name AS auditorium,ca.name AS cabinet,s.name AS shelf,l.name AS cell,b.quantity FROM balances b JOIN stock_types st ON st.id=b.stock_type_id JOIN locations l ON l.id=b.location_id JOIN locations s ON s.id=l.parent_id JOIN locations ca ON ca.id=s.parent_id JOIN locations a ON a.id=ca.parent_id WHERE l.active AND s.active AND ca.active AND a.active AND NOT s.is_refill ORDER BY a.sort_order,a.id,ca.sort_order,ca.id,s.sort_order,s.id,l.sort_order,l.id,st.name''').fetchall()
+    with db() as c: return c.execute('''SELECT st.id AS stock_type_id,l.id AS location_id,st.name AS model,st.name AS group_name,a.name AS auditorium,ca.name AS cabinet,s.name AS shelf,l.name AS cell,b.quantity FROM balances b JOIN stock_types st ON st.id=b.stock_type_id JOIN locations l ON l.id=b.location_id JOIN locations s ON s.id=l.parent_id JOIN locations ca ON ca.id=s.parent_id JOIN locations a ON a.id=ca.parent_id WHERE l.active AND s.active AND ca.active AND a.active AND NOT s.is_refill AND st.active ORDER BY a.sort_order,a.id,ca.sort_order,ca.id,s.sort_order,s.id,l.sort_order,l.id,st.name''').fetchall()
 
 @app.get('/api/admin/summary')
 def summary(request: Request):
     admin(request)
-    with db() as c: return c.execute('''SELECT st.id,st.name,coalesce(sum(b.quantity) FILTER (WHERE a.id IS NOT NULL),0) AS quantity,count(a.id) AS cells FROM stock_types st LEFT JOIN balances b ON b.stock_type_id=st.id LEFT JOIN locations l ON l.id=b.location_id AND l.active LEFT JOIN locations s ON s.id=l.parent_id AND s.active AND NOT s.is_refill LEFT JOIN locations ca ON ca.id=s.parent_id AND ca.active LEFT JOIN locations a ON a.id=ca.parent_id AND a.active GROUP BY st.id ORDER BY st.name''').fetchall()
+    with db() as c: return c.execute('''SELECT st.id,st.name,coalesce(sum(b.quantity) FILTER (WHERE a.id IS NOT NULL),0) AS quantity,count(a.id) AS cells FROM stock_types st LEFT JOIN balances b ON b.stock_type_id=st.id LEFT JOIN locations l ON l.id=b.location_id AND l.active LEFT JOIN locations s ON s.id=l.parent_id AND s.active AND NOT s.is_refill LEFT JOIN locations ca ON ca.id=s.parent_id AND ca.active LEFT JOIN locations a ON a.id=ca.parent_id AND a.active GROUP BY st.id HAVING st.active AND (st.model_id IS NOT NULL OR EXISTS (SELECT 1 FROM models member WHERE member.group_id=st.group_id AND member.active)) ORDER BY st.name''').fetchall()
 
 @app.get('/api/admin/refill-balances')
 def refill_balances(request: Request):

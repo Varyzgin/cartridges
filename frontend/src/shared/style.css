@@ -11,3 +11,7 @@
 
 .take-action{display:block;width:max-content;margin-top:8px;padding:5px 12px;border-radius:6px;background:#176b59;color:white;font-weight:700}.map-cell:disabled .take-action{display:none}
 .overview-rooms{display:flex;gap:8px;flex-wrap:wrap}.overview-room{display:inline-block;padding:10px 15px;border:1px solid #a7c7b9;border-radius:8px;background:#edf8f2;text-decoration:none;font-weight:650}.overview-room:hover{background:#d6eee0}.overview-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}.stock-card{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:15px;border:1px solid #bccfc5;border-radius:9px}.stock-card strong{overflow-wrap:anywhere}.stock-card span{white-space:nowrap;font-weight:700}
+
+textarea{box-sizing:border-box;font:inherit;border:1px solid #bdcfca;border-radius:8px;padding:11px;width:100%;resize:vertical}
+
+.admin-tabs{border-bottom:2px solid #aebfb8;gap:4px;padding:0 6px}.admin-tabs button{border:1px solid #aebfb8;border-bottom:0;border-radius:9px 9px 0 0;background:#e8efeb;color:#345148;margin:0;padding:12px 20px;position:relative;top:2px}.admin-tabs button:hover{background:#d5e8dd}.admin-tabs button.active{background:white;color:#176b59;border-bottom:2px solid white;box-shadow:inset 0 4px #176b59}.admin-tabs button:focus-visible{outline:3px solid #d88a23;outline-offset:2px}.catalog-actions{display:flex;gap:10px;flex-wrap:wrap}.catalog-actions button{width:auto}.catalog-actions .danger{background:#a5322b}.catalog-actions .danger:hover{background:#7f211d}
