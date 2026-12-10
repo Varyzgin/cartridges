@@ -15,3 +15,107 @@
 textarea{box-sizing:border-box;font:inherit;border:1px solid #bdcfca;border-radius:8px;padding:11px;width:100%;resize:vertical}
 
 .admin-tabs{border-bottom:2px solid #aebfb8;gap:4px;padding:0 6px}.admin-tabs button{border:1px solid #aebfb8;border-bottom:0;border-radius:9px 9px 0 0;background:#e8efeb;color:#345148;margin:0;padding:12px 20px;position:relative;top:2px}.admin-tabs button:hover{background:#d5e8dd}.admin-tabs button.active{background:white;color:#176b59;border-bottom:2px solid white;box-shadow:inset 0 4px #176b59}.admin-tabs button:focus-visible{outline:3px solid #d88a23;outline-offset:2px}.catalog-actions{display:flex;gap:10px;flex-wrap:wrap}.catalog-actions button{width:auto}.catalog-actions .danger{background:#a5322b}.catalog-actions .danger:hover{background:#7f211d}
+
+/* Shelf labels and cell numbers occupy consistent positions in every map. */
+.shelf{display:flex;align-items:stretch;gap:8px}.shelf-head,.map-shelf-name{flex:none;display:flex;align-items:center;justify-content:center;writing-mode:vertical-rl;transform:rotate(180deg);margin:0;padding:4px;text-align:center}.shelf-head .name-button{padding:4px}.shelf-content{flex:1;min-width:0}.cell{padding:8px;min-height:94px}.cell-select{order:2;width:100%;margin-top:auto;text-align:center;font-weight:700}.cell-summary{order:1}.map-cell{display:flex;flex-direction:column;align-items:stretch}.map-cell-details{text-align:left}.map-cell-name{display:block;text-align:center;margin-top:auto;padding-top:8px;font-weight:700}.take-action{margin-bottom:6px}.editor-layout{gap:0}.editor-shelves{display:flex;flex-direction:column}.insert-gap{position:relative;z-index:3;flex:none;width:auto;margin:0;padding:4px 6px;font-size:.68rem;white-space:nowrap;align-self:center}.insert-horizontal{margin:0 -8px}.editor-cells .insert-horizontal{margin:0 -3px}.insert-vertical{margin:-5px 0}.editor-cells{align-items:stretch}.refill-button{margin:0 0 6px}.refill-tag{display:block;margin-bottom:6px}
+
+/* Flat cabinet frame with contrasting shelf labels. */
+.cabinet{background:#606a70;border:3px solid #505a60;box-shadow:none}
+.cabinet-title{background:#606a70;border-bottom:2px solid #505a60;color:#fff}
+.cabinet-title .name-button,.shelf-head .name-button,.map-shelf-name{color:#fff}
+.cabinet-title .name-button:hover,.shelf-head .name-button:hover{background:#778289;color:#fff}
+.shelf{border-top:5px solid #505a60;box-shadow:none;padding:8px}
+.cells{gap:6px;padding:4px;background:#606a70;border:0;border-radius:4px}
+.cell,.map-cell:disabled{background:#fff;border-color:#c9d1d4;box-shadow:none}
+.refill-highlight{background:#ffde9a;border-color:#ed941e}
+.refill-highlight .map-shelf-name{color:#663900}
+
+.catalog-layout{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px}.catalog-column{min-width:0}.catalog-column h3{margin-top:0}.catalog-add{display:flex;align-items:stretch;gap:8px}.catalog-add button{width:auto;margin:0;white-space:nowrap}.catalog-list{border:1px solid #d5e1dc;border-radius:9px;overflow:auto;max-height:520px}.catalog-row,.group-member{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid #e4ece8}.catalog-row:last-child,.group-member:last-child{border-bottom:0}.catalog-model-label{display:flex;align-items:center;gap:8px;flex:1;margin:0;min-width:0}.catalog-model-label input{width:auto;margin:0}.catalog-model-label span{overflow-wrap:anywhere}.catalog-row small{color:#607874}.catalog-icon,.catalog-remove{width:auto;margin:0;padding:5px 8px;background:#e8f1ec;color:#28594b}.catalog-delete{color:#9e3029}.catalog-group{padding:12px;border-bottom:1px solid #d5e1dc}.catalog-group:last-child{border-bottom:0}.group-member span{flex:1}.catalog-remove{font-size:.8rem}@media(max-width:700px){.catalog-layout{grid-template-columns:1fr}.catalog-add{flex-wrap:wrap}.catalog-add input,.catalog-add select{flex:1;min-width:150px}.catalog-row{flex-wrap:wrap}}
+
+/* Cabinets grow with their widest shelf instead of filling the viewport. */
+.cabinet-layout{width:max-content;min-width:0}.cabinet{flex:0 0 auto;min-width:220px;box-sizing:border-box}.shelf-content{min-width:0}.cells{width:100%;box-sizing:border-box}.editor-cells .cell,.cells .map-cell{min-width:90px}
+
+/* In the editor, the widest shelf sizes the frame even inside a hidden tab. */
+.editor-layout .cabinet{width:max-content;min-width:220px}
+.editor-layout .editor-shelves{width:100%}
+.editor-layout .editor-shelf{width:100%;box-sizing:border-box}
+.editor-layout .shelf-content{min-width:max-content}
+.editor-layout .editor-cells{min-width:max-content}
+.editor-layout .editor-cells .cell{flex-basis:100px}
+
+.editor-layout .editor-cells .cell{flex:0 0 auto;box-sizing:border-box;overflow:visible}.cell-edge{position:absolute;z-index:6;top:0;bottom:0;width:12px;cursor:col-resize;touch-action:none}.cell-edge-left{left:-6px}.cell-edge-right{right:-6px}.cell-edge:hover{background:#176b5955}
+
+.editor-cells,.cells{align-items:stretch}.editor-cells .cell,.cells .map-cell{align-self:stretch}.cell-action{width:auto;margin:2px 0;padding:4px 5px;font-size:.7rem}.map-cell.map-refill-active{background:#ffcf80;color:#6b3900;border-color:#d98923}.map-cell.map-refill-active:hover,.map-cell.refill-selected{background:#f9ad46;color:#532900}.return-action{display:block;width:max-content;margin:6px 0;padding:5px;border-radius:6px;background:#d86608;color:white;font-size:.75rem}.admin-tabs{overflow-x:auto;white-space:nowrap}
+
+.refill-toolbar{display:flex;gap:8px;flex-wrap:wrap}.refill-toolbar button{width:auto}.cell-assignment{width:100%;min-width:0;padding:4px;font-size:.72rem}.refill-checkbox{display:flex;align-items:center;gap:4px;font-size:.72rem;margin:4px 0}.refill-checkbox input{width:auto;margin:0}.cell:has(.cell-assignment){min-width:130px}
+
+.cell-assignment-picker{font-size:.72rem;margin:4px 0}.cell-assignment-picker summary{cursor:pointer;color:#176b59;font-weight:700}.cell-assignment-list{max-height:180px;overflow:auto;background:white;border:1px solid #ccd9d3;border-radius:6px;padding:4px}.cell-assignment-option{display:flex;align-items:flex-start;gap:4px;margin:2px 0;font-weight:400;overflow-wrap:anywhere}.cell-assignment-option input{width:auto;margin:2px 0 0}.cell-assignment-option:has(input:disabled){opacity:.5}
+
+/* Use each stored weight as both the initial width and the growth ratio. */
+.editor-layout .editor-cells .cell{min-width:180px;flex-shrink:0;box-sizing:border-box}
+
+.cells .map-cell{min-width:180px}
+
+/* Keep every shelf at the frame width; let cells share remaining space by weight. */
+.editor-layout .cabinet{width:auto}.editor-layout .editor-shelves{width:100%;min-width:0}.editor-layout .editor-shelf{width:100%;min-width:0}.editor-layout .shelf-content{min-width:0}.editor-layout .editor-cells{width:100%;min-width:0}.editor-layout .editor-cells .cell{min-width:180px}
+
+/* Compact employee view keeps names legible while preserving width proportions. */
+.employee-cabinet{min-width:140px}.employee-cabinet .map-cell{min-width:52px;padding:8px}.employee-cabinet .map-cell-name{white-space:nowrap}.employee-cabinet .take-action,.employee-cabinet .return-action{max-width:100%;box-sizing:border-box;overflow-wrap:anywhere;white-space:normal}
+
+#stock-map .map-cell-details{color:#71827c;font-size:.8rem;white-space:normal;overflow-wrap:anywhere}
+
+.stock-line{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,180px);gap:16px;align-items:center;margin:10px 0}.stock-line span{overflow-wrap:anywhere}#stock-confirm{width:auto;min-width:160px}
+
+.location-delete{width:auto;margin:0;padding:3px 7px;background:transparent;color:#a52e28;font-size:1.05rem;line-height:1}.location-delete:hover{background:#a52e28;color:#fff}.cabinet-title .location-delete,.shelf-head .location-delete{color:#fff}.cell-delete{position:absolute;right:5px;top:5px;z-index:4}.cell-summary{padding-right:18px}
+
+/* A fixed employee shelf height prevents label changes from moving the layout. */
+.employee-cabinet .cabinet-title{height:56px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.employee-cabinet .shelf{height:140px;box-sizing:border-box;align-items:stretch}
+.employee-cabinet .shelf-content{display:flex;min-width:0;min-height:0}
+.employee-cabinet .cells{height:100%;min-height:0}
+.employee-cabinet .map-cell{min-height:0;height:100%;box-sizing:border-box;overflow:hidden;align-items:center;justify-content:center}
+.employee-cabinet .map-cell-details:empty{display:none}
+.employee-cabinet .map-cell-name{margin-top:auto;flex:none;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.employee-cabinet .take-action,.employee-cabinet .return-action{margin:auto 0 2px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden;text-align:center;font-size:.8rem;line-height:1.15;padding:6px;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+
+.employee-instructions{max-width:760px;margin:18px auto;padding-left:1.6em;text-align:left;color:#536b70}.employee-instructions:empty{display:none}.employee-instructions li+li{margin-top:8px}
+
+.employee-instructions{max-width:none;margin:32px 0;padding-left:1.6em;text-align:left}.employee-instructions.instruction-initial{list-style:none;padding-left:0}
+
+/* Two equal cabinets fit the available width; additional cabinets scroll horizontally. */
+.cabinet-layout{width:100%;min-width:100%;box-sizing:border-box;padding:0 14px;gap:0;align-items:stretch}
+.cabinet-layout>.cabinet,.editor-layout>.cabinet{flex:0 0 50%;width:50%;min-width:0;max-width:50%;box-sizing:border-box}
+.cabinet-title{min-height:56px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;overflow-wrap:anywhere}
+.shelf{box-sizing:border-box;min-width:0}
+.shelf-content,.editor-layout .shelf-content,.editor-layout .editor-cells{min-width:0}
+.cells,.editor-cells{width:100%;min-width:0;gap:0}
+.cells .map-cell,.editor-layout .editor-cells .cell{min-width:0;flex-basis:0;flex-shrink:1;box-sizing:border-box;margin:0 3px;overflow-wrap:anywhere}
+.editor-layout .editor-cells .cell{padding:8px 4px;overflow:visible}
+.editor-layout .cell-summary{padding-right:10px}
+.editor-layout .cell-assignment-picker,.editor-layout .cell-assignment-picker summary{min-width:0;overflow-wrap:anywhere;word-break:break-word}
+.insert-slot{position:relative;flex:0 0 0;width:0;align-self:stretch;z-index:5}
+.insert-slot>.insert-horizontal{position:absolute;top:50%;left:0;transform:translate(-50%,-50%);margin:0}
+.employee-cabinet .shelf{height:auto;min-height:140px}
+.employee-cabinet .cells{height:auto;min-height:100%}
+.employee-cabinet .map-cell{height:auto;min-height:94px;padding:8px 4px;overflow:visible}
+.employee-cabinet .map-cell-name{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+.employee-cabinet .take-action,.employee-cabinet .return-action{display:block;overflow:visible;word-break:break-word}
+.employee-cabinet .cabinet-title{height:auto;overflow:visible}
+.insert-slot>.insert-horizontal{font-size:0;padding:4px 6px;line-height:1}
+.insert-slot>.insert-horizontal::after{content:'+';font-size:.8rem}
+
+.visually-hidden{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.operation-buttons{max-width:none;align-items:stretch}
+.operation-buttons label{flex:0 1 auto}
+.operation-buttons label:first-child{margin-right:auto;flex:0 1 330px}
+.operation-buttons label:not(:first-child){flex:0 1 125px}
+.operation-buttons span{height:100%;box-sizing:border-box}
+.search-instruction{margin:0 0 16px}
+@media(max-width:600px){.operation-buttons{flex-wrap:wrap}.operation-buttons label:first-child{flex-basis:100%}.operation-buttons label:nth-child(2){margin-left:auto}}
+
+/* Space the operation choices apart from each other and the employee fields. */
+.operation-picker{margin-bottom:24px}
+.operation-buttons{gap:16px}
+@media(max-width:600px){.operation-buttons{row-gap:12px}}
+.cell-assignment-search{width:100%;min-width:0;margin:6px 0;padding:5px;font-size:.75rem}
+.cell-assignment-option[hidden]{display:none}

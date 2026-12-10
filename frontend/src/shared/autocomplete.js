@@ -4,7 +4,7 @@ function modelAutocomplete(input, list, items, onSelect) {
   function render() {
     const matches = items().filter(item => item.name.toLocaleLowerCase().includes(input.value.toLocaleLowerCase().trim()));
     list.replaceChildren(); active = -1;
-    if (!matches.length) { const empty=document.createElement('div'); empty.className='autocomplete-empty'; empty.textContent='Модели не найдены'; list.append(empty); }
+    if (!matches.length) { const empty=document.createElement('div'); empty.className='autocomplete-empty'; empty.textContent='Ничего не найдено'; list.append(empty); }
     matches.forEach(item => { const option=document.createElement('button'); option.type='button'; option.className='autocomplete-option'; option.setAttribute('role','option'); option.textContent=item.name; option.addEventListener('mousedown', e=>e.preventDefault()); option.addEventListener('click',()=>choose(item)); list.append(option); });
     list.classList.remove('hidden'); input.setAttribute('aria-expanded','true');
   }
