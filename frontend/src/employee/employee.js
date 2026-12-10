@@ -6,7 +6,8 @@ function kind(){return document.querySelector('input[name=kind]:checked').value}
 function setKind(value){document.querySelector(`input[name=kind][value=${value}]`).checked=true}
 let returned=null;
 function updateSubmit(){let k=kind(),needs=k!=='return'||$('want-replacement').checked;$('submit').disabled=busy||!selectedModel||(k!=='issue'&&!returned)||(needs&&!choice)}
-const map=locationMap($('employee-map'),()=>locations,cell=>{choice=options.find(x=>x.location_id===cell.id)||null;updateSubmit()},{fixedRoom:true,onRefill:cell=>{returned=returned===cell.id?null:cell.id;map.setRefillSelected(returned);updateSubmit()}});
+function updateAfterCellSelection(){updateSubmit();if(!$('submit').disabled)requestAnimationFrame(()=>$('submit').scrollIntoView({behavior:'smooth',block:'center'}))}
+const map=locationMap($('employee-map'),()=>locations,cell=>{choice=options.find(x=>x.location_id===cell.id)||null;updateAfterCellSelection()},{fixedRoom:true,onRefill:cell=>{returned=returned===cell.id?null:cell.id;map.setRefillSelected(returned);updateAfterCellSelection()}});
 function renderInstructions(operation,needs){
   $('search-guide').textContent=operation==='issue'?'Введите модель нужного картриджа.':'Введите модель сдаваемого картриджа.';
   const list=$('map-guide');list.replaceChildren();if(!selectedModel)return;
