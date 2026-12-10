@@ -119,3 +119,5 @@ textarea{box-sizing:border-box;font:inherit;border:1px solid #bdcfca;border-radi
 @media(max-width:600px){.operation-buttons{row-gap:12px}}
 .cell-assignment-search{width:100%;min-width:0;margin:6px 0;padding:5px;font-size:.75rem}
 .cell-assignment-option[hidden]{display:none}
+.instruction-location{display:inline-block;padding:3px 7px;border-radius:5px;font-weight:600;color:#174e3c;background:#c9eed6;border:1px solid #58aa75}
+.instruction-location-return{color:#6b3900;background:#ffcf80;border-color:#d98923}

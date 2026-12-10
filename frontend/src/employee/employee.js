@@ -10,17 +10,23 @@ const map=locationMap($('employee-map'),()=>locations,cell=>{choice=options.find
 function renderInstructions(operation,needs){
   $('search-guide').textContent=operation==='issue'?'Введите модель нужного картриджа.':'Введите модель сдаваемого картриджа.';
   const list=$('map-guide');list.replaceChildren();if(!selectedModel)return;
-  const steps=[];
-  if(operation!=='issue')steps.push('Положите израсходованный картридж в выделенную жёлтым ячейку стеллажа, после чего нажмите на кнопку «Сдать картридж».');
-  if(needs)steps.push(selectedModel.group_id?'Возьмите любой картридж из выделенной зелёным ячейки и нажмите «Взять любой».':`Возьмите картридж модели ${selectedModel.name} из выделенной зелёным ячейки и нажмите «Взять ${selectedModel.name}».`);
-  for(const step of steps){const li=document.createElement('li');li.textContent=step;list.append(li)}
+  function addStep(before,ids,color,after){
+    const li=document.createElement('li');li.append(document.createTextNode(before));
+    const cells=[...new Set(ids)].map(id=>locations.find(x=>x.id===id)).filter(Boolean);
+    if(cells.length){
+      cells.forEach((cell,index)=>{const shelf=locations.find(x=>x.id===cell.parent_id),cabinet=locations.find(x=>x.id===shelf?.parent_id);if(index)li.append(document.createTextNode(' или '));if(cabinet)li.append(document.createTextNode('шкаф «'+cabinet.name+'», '));const badge=document.createElement('span');badge.className='instruction-location instruction-location-'+color;badge.textContent='полка «'+(shelf?.name||'')+'», ячейка «'+cell.name+'»';li.append(badge)});
+    }else li.append(document.createTextNode(color==='return'?'выделенную жёлтым ячейку':'выделенную зелёным ячейку'));
+    li.append(document.createTextNode(after));list.append(li);
+  }
+  if(operation!=='issue')addStep('Положите израсходованный картридж в ',locations.filter(x=>x.kind==='cell'&&x.is_refill&&roomOf(x)===auditoriumId).map(x=>x.id),'return',', затем нажмите «Сдать картридж».');
+  if(needs)addStep(selectedModel.group_id?'Возьмите любой картридж из ':'Возьмите картридж модели '+selectedModel.name+' из ',options.map(x=>x.location_id),'take',selectedModel.group_id?' и нажмите «Взять любой».':' и нажмите «Взять '+selectedModel.name+'».');
 }
 const picker=modelAutocomplete($('model-search'),$('model-options'),()=>models,item=>{selectedModel=item;update()});
 function roomOf(location){let current=location;while(current&&current.kind!=='auditorium')current=locations.find(x=>x.id===current.parent_id);return current?.id||null}
-async function update(){let version=++generation,k=kind(),needs=k!=='return'||$('want-replacement').checked,refill=locations.find(x=>x.kind==='cell'&&x.is_refill&&roomOf(x)===auditoriumId);$('offer').classList.toggle('hidden',k!=='return');$('choices').classList.toggle('hidden',!auditoriumId);renderInstructions(k,needs);options=[];choice=null;returned=null;map.setRefillSelected(false);updateSubmit();if(auditoriumId){map.setRoom(auditoriumId);map.show({allowed:[],refill:false})}if(!selectedModel||!auditoriumId){msg('');return;}
+async function update(){let version=++generation,k=kind(),needs=k!=='return'||$('want-replacement').checked,refill=locations.find(x=>x.kind==='cell'&&x.is_refill&&roomOf(x)===auditoriumId);$('offer').classList.toggle('hidden',k!=='return');$('choices').classList.toggle('hidden',!auditoriumId);options=[];renderInstructions(k,needs);choice=null;returned=null;map.setRefillSelected(false);updateSubmit();if(auditoriumId){map.setRoom(auditoriumId);map.show({allowed:[],refill:false})}if(!selectedModel||!auditoriumId){msg('');return;}
  if(k!=='issue'&&(!refill||roomOf(refill)!==auditoriumId)){msg('Ячейка сдачи в этой аудитории не назначена. Обратитесь в IT.',true)}else msg('');
  if(needs){try{let result=await api('/api/available?model_id='+selectedModel.id+'&compatible='+(k!=='issue'));if(version!==generation)return;options=result.filter(x=>roomOf(locations.find(l=>l.id===x.location_id))===auditoriumId);if(!options.length)msg(k==='issue'?'Картриджей этой модели в аудитории нет.':'Подходящих картриджей в аудитории нет. Можно оформить только сдачу.',true)}catch(e){if(version===generation)msg(e.message,true);return}}
- map.setRoom(auditoriumId);map.show({allowed:options.map(x=>x.location_id),refill:k!=='issue',issueText:selectedModel.group_id?'Взять любой':'Взять '+selectedModel.name});
+ map.setRoom(auditoriumId);map.show({allowed:options.map(x=>x.location_id),refill:k!=='issue',issueText:selectedModel.group_id?'Взять любой':'Взять '+selectedModel.name});renderInstructions(k,needs);
 }
 function reset(){clearInterval(countdownTimer);$('form').reset();setKind('replace');picker.clear();selectedModel=null;choice=null;returned=null;$('form').classList.remove('hidden');$('success').classList.add('hidden');msg('');update()}
 window.addEventListener('pageshow',()=>{reset();$('model-search').value='';$('person').value='';$('department').value='';$('room').value='';$('want-replacement').checked=false;update()});
