@@ -16,11 +16,11 @@ function deleteLocation(item){
 function table(id,headers,rows){let t=$(id);t.replaceChildren();let head=t.createTHead().insertRow();headers.forEach(h=>{let th=document.createElement('th');th.textContent=h;head.append(th)});let body=t.createTBody();rows.forEach(row=>{let tr=body.insertRow();row.forEach(v=>{let td=tr.insertCell();td.textContent=v??'—'})})}
 function renderRooms(){let root=$('auditoriums');root.replaceChildren();let rooms=children(null,'auditorium');rooms.forEach(room=>{let tab=document.createElement('div');tab.className='room-tab'+(room.id===currentRoom?' selected':'');tab.draggable=true;tab.title='Перетащите для изменения порядка';tab.addEventListener('dragstart',e=>{draggedRoom=room.id;e.dataTransfer.setData('text/plain',String(room.id));e.dataTransfer.effectAllowed='move'});tab.addEventListener('dragover',e=>e.preventDefault());tab.addEventListener('drop',e=>{e.preventDefault();let ids=rooms.map(x=>x.id), from=ids.indexOf(draggedRoom), to=ids.indexOf(room.id);if(from<0||to<0||from===to)return;ids.splice(to,0,ids.splice(from,1)[0]);action(()=>send('/api/admin/locations/reorder',{ids}))});tab.append(button(room.name,'room-select',()=>{currentRoom=room.id;selectedCell=null;renderRooms();renderShelves()},'Открыть '+room.name));tab.append(button('✎','room-rename',()=>rename(room),'Переименовать '+room.name));tab.append(button('×','location-delete',()=>deleteLocation(room),'Удалить аудиторию '+room.name));root.append(tab)});root.append(button('+','add-room',()=>add('auditorium',null),'Добавить аудиторию'))}
 function selectCell(cell){rename(cell)}
-let stockSnapshot=[];
+let stockSnapshot=[],stockSearchType=null;
 function showStockMap(){
   const names={};for(const entry of balances){(names[entry.location_id]??=[]).push(entry.model+': '+entry.quantity+' шт.')}
   for(const id of Object.keys(names))names[id]=names[id].join(' · ');
-  stockMap.show({allowed:[...new Set(balances.map(x=>x.location_id))],names,selection:selectedCell});
+  stockMap.show({allowed:[...new Set(balances.map(x=>x.location_id))],matches:stockSearchType?balances.filter(x=>x.stock_type_id===stockSearchType).map(x=>x.location_id):null,names,selection:selectedCell});
 }
 function calculateQuantity(value,base){
   const text=value.replace(/\s+/g,'');
@@ -32,7 +32,7 @@ function calculateQuantity(value,base){
 function selectStockCell(cell){
   const entries=balances.filter(x=>x.location_id===cell.id);if(!entries.length){msg('В ячейке нет назначенных позиций.',true);return}
   selectedCell=cell.id;stockSnapshot=entries.map(x=>({...x}));$('chosen-cell').textContent='Ячейка: '+path(cell.id);$('note').value='';
-  const root=$('stock-lines');root.replaceChildren();for(const entry of stockSnapshot){const row=document.createElement('label');row.className='stock-line';const name=document.createElement('span');name.textContent=entry.model;const input=document.createElement('input');input.type='text';input.inputMode='text';input.required=true;input.autocomplete='off';input.value=String(entry.quantity);input.dataset.stockId=String(entry.stock_type_id);input.setAttribute('aria-label','Количество: '+entry.model);row.append(name,input);root.append(row)}
+  const root=$('stock-lines');root.replaceChildren();for(const entry of stockSnapshot){const row=document.createElement('div');row.className='stock-line';const name=document.createElement('span');name.textContent=entry.model;const input=document.createElement('input');input.type='text';input.inputMode='text';input.required=true;input.autocomplete='off';input.value=String(entry.quantity);input.dataset.stockId=String(entry.stock_type_id);input.setAttribute('aria-label','Количество: '+entry.model);const controls=document.createElement('span');controls.className='quantity-controls';for(const [label,delta] of [['−',-1],['+',1]]){const b=button(label,'quantity-step',()=>{const value=calculateQuantity(input.value,entry.quantity);if(value===null){msg('Введите корректное количество.',true);input.focus();return}input.value=String(Math.max(0,Math.min(100000,value+delta)))},(delta>0?'Увеличить':'Уменьшить')+' количество: '+entry.model);if(delta<0)controls.append(b,input);else controls.append(b)}row.append(name,controls);root.append(row)}
   $('stock-form').classList.remove('hidden');showStockMap();
 }
 // A single insertion control belongs to each gap in an ordered list.
@@ -123,6 +123,7 @@ $('login-form').onsubmit=async e=>{e.preventDefault();try{await send('/api/login
 $('logout').onclick=async()=>{await send('/api/logout',{});$('dashboard').classList.add('hidden');$('login').classList.remove('hidden');msg('')};
 let stockBusy=false;
 const stockMap=locationMap($('stock-map'),()=>locations,cell=>{if(!stockBusy)selectStockCell(cell)});
+const stockSearch=modelAutocomplete($('stock-search'),$('stock-search-options'),()=>{const items=stockTypes.map(x=>({name:x.name,stockId:x.id}));for(const m of models)if(m.group_id!==null)items.push({name:m.name,stockId:m.stock_type_id});return items},item=>{stockSearchType=item?.stockId||null;selectedCell=null;$('stock-form').classList.add('hidden');$('chosen-cell').textContent='Выберите ячейку с назначенными позициями.';showStockMap()});
 $('stock-form').onsubmit=async e=>{
   e.preventDefault();if(stockBusy||!selectedCell)return;
   const items=[];for(const entry of stockSnapshot){const input=[...$('stock-lines').querySelectorAll('input')].find(x=>Number(x.dataset.stockId)===entry.stock_type_id),quantity=calculateQuantity(input.value,entry.quantity);if(quantity===null){msg('Для «'+entry.model+'» введите целое число, например 4, +4 или 2 + 4. Результат должен быть от 0 до 100000.',true);input.focus();return}items.push({stock_type_id:entry.stock_type_id,quantity,expected_quantity:entry.quantity})}

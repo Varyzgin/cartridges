@@ -1,20 +1,29 @@
 (async function(){
-  const status=document.getElementById('overview-status');
+  const status=document.getElementById('overview-status'),search=document.getElementById('overview-search');
   try{
-    const groupsResponse=await fetch('/api/overview');
-    if(!groupsResponse.ok)throw Error('Не удалось загрузить данные. Попробуйте обновить страницу.');
-    const groups=await groupsResponse.json();
-    const max=Math.max(1,...groups.map(g=>Number(g.quantity)));
-    const grid=document.getElementById('stock-groups');
-    const emptyGrid=document.getElementById('empty-stock-groups');
-    groups.forEach(group=>{
-      const card=document.createElement('article');card.className='stock-card';
-      card.style.backgroundColor=`hsl(${Math.round(120*Number(group.quantity)/max)} 70% 88%)`;
-      const name=document.createElement('strong');name.textContent=group.name;
-      const quantity=document.createElement('span');quantity.textContent=group.quantity+' шт.';
-      card.append(name,quantity);(Number(group.quantity)===0?emptyGrid:grid).append(card);
-    });
-    document.getElementById('empty-stock-section').classList.toggle('hidden',!emptyGrid.children.length);
-    status.textContent=groups.length?'':'Группы картриджей ещё не добавлены.';
+    const [groupsResponse,modelsResponse]=await Promise.all([fetch('/api/overview'),fetch('/api/models')]);
+    if(!groupsResponse.ok||!modelsResponse.ok)throw Error('Не удалось загрузить данные. Попробуйте обновить страницу.');
+    const groups=await groupsResponse.json(),models=await modelsResponse.json();
+    groups.sort((a,b)=>a.name.localeCompare(b.name,'ru',{numeric:true,sensitivity:'base'}));
+    const grid=document.getElementById('stock-groups'),emptyGrid=document.getElementById('empty-stock-groups');
+    function render(){
+      grid.replaceChildren();emptyGrid.replaceChildren();const query=search.value.trim().toLocaleLowerCase('ru');
+      for(const group of groups){
+        const names=[group.name,...models.filter(m=>m.stock_type_id===group.id).map(m=>m.name)];
+        if(!names.some(name=>name.toLocaleLowerCase('ru').includes(query)))continue;
+        const quantity=Number(group.quantity),baseline=quantity+Number(group.empty_quantity)+Number(group.last_shipped_quantity),ratio=baseline?quantity/baseline:0;
+        const card=document.createElement('article');card.className='stock-card';
+        if(!quantity)card.style.backgroundColor='#b98e72';
+        else if(ratio>=.5)card.style.backgroundColor=`hsl(${Math.round(85+(ratio-.5)*70)} 55% 83%)`;
+        else if(ratio>=.2)card.style.backgroundColor=`hsl(${Math.round(25+(ratio-.2)*100)} 85% 80%)`;
+        else card.style.backgroundColor=`hsl(${Math.round(ratio*75)} 75% 82%)`;
+        const name=document.createElement('strong');name.textContent=group.name;
+        const count=document.createElement('span');count.textContent=quantity+' шт.';card.append(name,count);
+        (quantity===0?emptyGrid:grid).append(card);
+      }
+      document.getElementById('empty-stock-section').classList.toggle('hidden',!emptyGrid.children.length);
+      status.textContent=groups.length?(grid.children.length||emptyGrid.children.length?'':'Ничего не найдено.'):'Группы картриджей ещё не добавлены.';
+    }
+    search.addEventListener('input',render);render();
   }catch(error){status.textContent=error.message;status.className='notice error'}
 })();

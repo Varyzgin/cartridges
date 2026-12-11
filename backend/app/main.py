@@ -116,7 +116,9 @@ def room_by_name(name: str):
 @app.get('/api/overview')
 def overview():
     with db() as c:
-        return c.execute('''SELECT st.id,st.name,coalesce(sum(b.quantity) FILTER (WHERE a.id IS NOT NULL),0) AS quantity
+        return c.execute('''SELECT st.id,st.name,st.group_id,st.model_id,coalesce(sum(b.quantity) FILTER (WHERE a.id IS NOT NULL),0) AS quantity,
+            (SELECT coalesce(sum(r.quantity),0) FROM refill_balances r JOIN models m ON m.id=r.model_id WHERE m.active AND (m.id=st.model_id OR m.group_id=st.group_id)) AS empty_quantity,
+            coalesce((SELECT i.quantity FROM refill_shipment_items i JOIN refill_shipments sh ON sh.id=i.shipment_id WHERE i.name=st.name ORDER BY sh.shipped_at DESC,sh.id DESC LIMIT 1),0) AS last_shipped_quantity
             FROM stock_types st LEFT JOIN balances b ON b.stock_type_id=st.id
             LEFT JOIN locations l ON l.id=b.location_id AND l.active
             LEFT JOIN locations s ON s.id=l.parent_id AND s.active AND NOT s.is_refill AND NOT l.is_refill

@@ -121,3 +121,4 @@ textarea{box-sizing:border-box;font:inherit;border:1px solid #bdcfca;border-radi
 .cell-assignment-option[hidden]{display:none}
 .instruction-location{display:inline-block;padding:3px 7px;border-radius:5px;font-weight:600;color:#174e3c;background:#c9eed6;border:1px solid #58aa75}
 .instruction-location-return{color:#6b3900;background:#ffcf80;border-color:#d98923}
+.quantity-controls{display:flex;align-items:center;gap:6px;min-width:0}.quantity-controls input{min-width:0;text-align:center}.quantity-step{width:38px;flex:none;margin:0;padding:8px;font-size:1.1rem}.map-cell.map-search-match{outline:3px solid #176b59;background:#8ce4a8;color:#103d25}.map-cell.map-search-match.cell-selected{outline:4px solid #084c35}#overview-search{margin:8px 0 16px}
