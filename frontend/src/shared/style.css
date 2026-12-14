@@ -130,3 +130,4 @@ textarea{box-sizing:border-box;font:inherit;border:1px solid #bdcfca;border-radi
 .employee-cabinet .map-cell:not(.cell-selected):not(.refill-selected) .take-action,.employee-cabinet .map-cell:not(.cell-selected):not(.refill-selected) .return-action{outline:2px solid #d52020;outline-offset:2px}
 .employee-cabinet .map-cell:not(:disabled) .take-action:hover{background:#0b4d40}
 .employee-cabinet .map-cell:not(:disabled) .return-action:hover{background:#a34c05}
+.required-fields-hint{margin:0 0 12px;color:#a52e28;font-weight:600}.grid input.required-empty{border:2px solid #c93535;background:#fffafa}.autocomplete input:disabled{background:#e8ebea;color:#697773;opacity:.65;cursor:not-allowed}.employee-map-locked{opacity:.42;pointer-events:none;filter:grayscale(.7)}

@@ -8,6 +8,9 @@ let returned=null;
 function updateSearchAvailability(){
   const ready=['person','department','room'].every(id=>$(id).value.trim());
   const input=$('model-search');input.disabled=!ready;
+  for(const id of ['person','department','room'])$(id).classList.toggle('required-empty',!$(id).value.trim());
+  $('required-fields-hint').classList.toggle('hidden',!!ready);
+  $('choices').classList.toggle('employee-map-locked',!ready);$('choices').setAttribute('aria-disabled',String(!ready));
   if(!ready&&selectedModel){picker.clear()}
 }
 function updateSubmit(){let k=kind(),needs=k!=='return'||$('want-replacement').checked;$('submit').disabled=busy||!selectedModel||(k!=='issue'&&!returned)||(needs&&!choice)}

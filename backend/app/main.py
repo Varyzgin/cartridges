@@ -123,13 +123,12 @@ def record_stock_baseline(c, stock_type_id=None):
         LEFT JOIN locations ca ON ca.id=s.parent_id AND ca.active
         LEFT JOIN locations a ON a.id=ca.parent_id AND a.active
         WHERE st.active AND (%s::integer IS NULL OR st.id=%s)
-        AND EXISTS (SELECT 1 FROM refill_shipments WHERE (shipped_at AT TIME ZONE 'Europe/Moscow')::date=(now() AT TIME ZONE 'Europe/Moscow')::date)
         GROUP BY st.id""", (stock_type_id,stock_type_id))
 
 @app.get('/api/overview')
 def overview():
     with db() as c:
-        return c.execute('''SELECT st.id,st.name,st.group_id,st.model_id,coalesce(sum(b.quantity) FILTER (WHERE a.id IS NOT NULL),0) AS quantity,
+        rows=c.execute('''SELECT st.id,st.name,st.group_id,st.model_id,coalesce(sum(b.quantity) FILTER (WHERE a.id IS NOT NULL),0) AS quantity,
             (SELECT max(o.quantity) FROM operations o WHERE o.kind='stock_baseline' AND o.stock_type_id=st.id
              AND (o.created_at AT TIME ZONE 'Europe/Moscow')::date=(SELECT (shipped_at AT TIME ZONE 'Europe/Moscow')::date FROM refill_shipments ORDER BY shipped_at DESC,id DESC LIMIT 1)) AS baseline
             FROM stock_types st LEFT JOIN balances b ON b.stock_type_id=st.id
@@ -138,6 +137,39 @@ def overview():
             LEFT JOIN locations ca ON ca.id=s.parent_id AND ca.active
             LEFT JOIN locations a ON a.id=ca.parent_id AND a.active
             GROUP BY st.id HAVING st.active AND (st.model_id IS NOT NULL OR EXISTS (SELECT 1 FROM models member WHERE member.group_id=st.group_id AND member.active)) ORDER BY st.name''').fetchall()
+        shipment=c.execute("SELECT (shipped_at AT TIME ZONE 'Europe/Moscow')::date AS day FROM refill_shipments ORDER BY shipped_at DESC,id DESC LIMIT 1").fetchone()
+        if not shipment:
+            return rows
+        events=c.execute("""SELECT kind,stock_type_id,quantity,note,
+            (created_at AT TIME ZONE 'Europe/Moscow')::date AS day
+            FROM operations WHERE (created_at AT TIME ZONE 'Europe/Moscow')::date >= %s
+            AND kind IN ('adjustment','issue','replace','catalog_change')
+            ORDER BY created_at DESC,id DESC""", (shipment['day'],)).fetchall()
+        # Older installations lack snapshots. Reconstruct only from recorded changes;
+        # catalog edits can change membership, so they invalidate reconstruction.
+        catalog_changed=any(event['kind']=='catalog_change' for event in events)
+        if not catalog_changed:
+            for row in rows:
+                current=int(row['quantity']); peak=None; valid=True
+                relevant=[e for e in events if e['stock_type_id']==row['id']]
+                for event in relevant:
+                    if event['day']==shipment['day']:
+                        peak=current if peak is None else max(peak,current)
+                    if event['kind']=='adjustment':
+                        match=re.match(r'^(\d+)\s*→\s*(\d+)(?:\s*:|$)',event['note'] or '')
+                        if not match:
+                            valid=False;break
+                        current-=int(match.group(2))-int(match.group(1))
+                    else:
+                        current+=int(event['quantity'])
+                    if current<0:
+                        valid=False;break
+                    if event['day']==shipment['day']:
+                        peak=max(peak,current)
+                if valid:
+                    if peak is None: peak=current
+                    row['baseline']=max(int(row['baseline'] or 0),peak)
+        return rows
 
 def room_name(value: str) -> str:
     name = ' '.join(value.split())
@@ -195,6 +227,7 @@ def operate(data: Operation):
             ok = c.execute('SELECT 1 FROM models a JOIN models b ON a.id=b.id OR (a.group_id IS NOT NULL AND a.group_id=b.group_id) WHERE a.id=%s AND b.id=%s', (data.returned_model_id,data.issued_model_id)).fetchone()
             if not ok: raise HTTPException(400, 'Модели не входят в одну группу замены')
         if data.kind in ('issue','replace'):
+            record_stock_baseline(c, stock_type['id'])
             result = c.execute('''UPDATE balances SET quantity=quantity-1 WHERE stock_type_id=(SELECT st.id FROM stock_types st JOIN models m ON st.active AND (st.group_id=m.group_id OR st.model_id=m.id) WHERE m.id=%s AND m.active) AND location_id=%s AND quantity>0
               AND EXISTS (SELECT 1 FROM locations l JOIN locations s ON s.id=l.parent_id JOIN locations ca ON ca.id=s.parent_id JOIN locations a ON a.id=ca.parent_id WHERE l.id=balances.location_id AND l.active AND s.active AND ca.active AND a.active AND NOT s.is_refill AND NOT l.is_refill) RETURNING quantity''', (data.issued_model_id,data.location_id)).fetchone()
             if not result: raise HTTPException(409, 'Картридж уже недоступен. Обновите варианты.')
@@ -202,6 +235,7 @@ def operate(data: Operation):
             c.execute('''INSERT INTO refill_balances(model_id,location_id,quantity) VALUES (%s,%s,1)
                 ON CONFLICT(model_id,location_id) DO UPDATE SET quantity=refill_balances.quantity+1''', (data.returned_model_id,refill['id']))
         c.execute('INSERT INTO operations(kind,person,department,room,returned_model_id,stock_type_id,location_id) VALUES (%s,%s,%s,%s,%s,%s,%s)', (data.kind,data.person.strip(),data.department.strip(),data.room.strip(),data.returned_model_id if data.kind != 'issue' else None,stock_type['id'] if data.kind != 'return' else None,data.location_id if data.kind != 'return' else None))
+        if data.kind != 'return': record_stock_baseline(c, stock_type['id'])
     return {'ok': True}
 
 class Location(BaseModel):
@@ -432,6 +466,7 @@ def stock(data: Stock, request: Request):
         if old is None: raise HTTPException(409,'Сначала назначьте эту ячейку для группы в базовой настройке')
         before=old['quantity']
         if data.expected_quantity is not None and before != data.expected_quantity: raise HTTPException(409,'Текущий остаток изменился. Выберите ячейку ещё раз.')
+        record_stock_baseline(c, data.stock_type_id)
         c.execute('UPDATE balances SET quantity=%s WHERE stock_type_id=%s AND location_id=%s',(data.quantity,data.stock_type_id,data.location_id))
         c.execute("INSERT INTO operations(kind,stock_type_id,location_id,quantity,note) VALUES ('adjustment',%s,%s,%s,%s)",(data.stock_type_id,data.location_id,abs(data.quantity-before),f'{before} → {data.quantity}: {data.note.strip()}'))
         record_stock_baseline(c, data.stock_type_id)
@@ -462,6 +497,7 @@ def update_cell_stock(data: CellStockUpdate, request: Request):
         for item in data.items:
             before=current[item.stock_type_id]
             if before==item.quantity: continue
+            record_stock_baseline(c, item.stock_type_id)
             c.execute('UPDATE balances SET quantity=%s WHERE stock_type_id=%s AND location_id=%s',(item.quantity,item.stock_type_id,data.location_id))
             note=f'{before} → {item.quantity}'+(f': {data.note.strip()}' if data.note.strip() else '')
             c.execute("INSERT INTO operations(kind,stock_type_id,location_id,quantity,note) VALUES ('adjustment',%s,%s,%s,%s)",(item.stock_type_id,data.location_id,abs(item.quantity-before),note))
