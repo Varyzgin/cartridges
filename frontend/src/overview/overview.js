@@ -11,9 +11,10 @@
       for(const group of groups){
         const names=[group.name,...models.filter(m=>m.stock_type_id===group.id).map(m=>m.name)];
         if(!names.some(name=>name.toLocaleLowerCase('ru').includes(query)))continue;
-        const quantity=Number(group.quantity),baseline=quantity+Number(group.empty_quantity)+Number(group.last_shipped_quantity),ratio=baseline?quantity/baseline:0;
+        const quantity=Number(group.quantity),baseline=group.baseline===null?null:Number(group.baseline),ratio=baseline?Math.min(1,quantity/baseline):0;
         const card=document.createElement('article');card.className='stock-card';
         if(!quantity)card.style.backgroundColor='#b98e72';
+        else if(!baseline)card.style.backgroundColor='#f2f4f3';
         else if(ratio>=.5)card.style.backgroundColor=`hsl(${Math.round(85+(ratio-.5)*70)} 55% 83%)`;
         else if(ratio>=.2)card.style.backgroundColor=`hsl(${Math.round(25+(ratio-.2)*100)} 85% 80%)`;
         else card.style.backgroundColor=`hsl(${Math.round(ratio*75)} 75% 82%)`;

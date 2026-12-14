@@ -122,3 +122,11 @@ textarea{box-sizing:border-box;font:inherit;border:1px solid #bdcfca;border-radi
 .instruction-location{display:inline-block;padding:3px 7px;border-radius:5px;font-weight:600;color:#174e3c;background:#c9eed6;border:1px solid #58aa75}
 .instruction-location-return{color:#6b3900;background:#ffcf80;border-color:#d98923}
 .quantity-controls{display:flex;align-items:center;gap:6px;min-width:0}.quantity-controls input{min-width:0;text-align:center}.quantity-step{width:38px;flex:none;margin:0;padding:8px;font-size:1.1rem}.map-cell.map-search-match{outline:3px solid #176b59;background:#8ce4a8;color:#103d25}.map-cell.map-search-match.cell-selected{outline:4px solid #084c35}#overview-search{margin:8px 0 16px}
+/* The action, rather than the whole cell, responds to hover. */
+.employee-cabinet .map-cell:not(:disabled):hover{background:#c9eed6;color:#174e3c}
+.employee-cabinet .map-cell.map-refill-active:hover{background:#ffcf80;color:#6b3900}
+.employee-cabinet .map-cell.cell-selected,.employee-cabinet .map-cell.cell-selected:hover{background:#62c986;color:#103d25}
+.employee-cabinet .map-cell.refill-selected,.employee-cabinet .map-cell.refill-selected:hover{background:#f9ad46;color:#532900}
+.employee-cabinet .map-cell:not(.cell-selected):not(.refill-selected) .take-action,.employee-cabinet .map-cell:not(.cell-selected):not(.refill-selected) .return-action{outline:2px solid #d52020;outline-offset:2px}
+.employee-cabinet .map-cell:not(:disabled) .take-action:hover{background:#0b4d40}
+.employee-cabinet .map-cell:not(:disabled) .return-action:hover{background:#a34c05}

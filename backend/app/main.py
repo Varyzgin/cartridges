@@ -113,12 +113,25 @@ def room_by_name(name: str):
         if not room: raise HTTPException(404, 'Аудитория не найдена. Проверьте название в адресе.')
         return room
 
+def record_stock_baseline(c, stock_type_id=None):
+    # Snapshots share the operations table; no schema migration is required.
+    c.execute("""INSERT INTO operations(kind,stock_type_id,quantity,note)
+        SELECT 'stock_baseline', st.id, coalesce(sum(b.quantity) FILTER (WHERE a.id IS NOT NULL),0), 'Остаток в день отгрузки'
+        FROM stock_types st LEFT JOIN balances b ON b.stock_type_id=st.id
+        LEFT JOIN locations l ON l.id=b.location_id AND l.active AND NOT l.is_refill
+        LEFT JOIN locations s ON s.id=l.parent_id AND s.active AND NOT s.is_refill
+        LEFT JOIN locations ca ON ca.id=s.parent_id AND ca.active
+        LEFT JOIN locations a ON a.id=ca.parent_id AND a.active
+        WHERE st.active AND (%s::integer IS NULL OR st.id=%s)
+        AND EXISTS (SELECT 1 FROM refill_shipments WHERE (shipped_at AT TIME ZONE 'Europe/Moscow')::date=(now() AT TIME ZONE 'Europe/Moscow')::date)
+        GROUP BY st.id""", (stock_type_id,stock_type_id))
+
 @app.get('/api/overview')
 def overview():
     with db() as c:
         return c.execute('''SELECT st.id,st.name,st.group_id,st.model_id,coalesce(sum(b.quantity) FILTER (WHERE a.id IS NOT NULL),0) AS quantity,
-            (SELECT coalesce(sum(r.quantity),0) FROM refill_balances r JOIN models m ON m.id=r.model_id WHERE m.active AND (m.id=st.model_id OR m.group_id=st.group_id)) AS empty_quantity,
-            coalesce((SELECT i.quantity FROM refill_shipment_items i JOIN refill_shipments sh ON sh.id=i.shipment_id WHERE i.name=st.name ORDER BY sh.shipped_at DESC,sh.id DESC LIMIT 1),0) AS last_shipped_quantity
+            (SELECT max(o.quantity) FROM operations o WHERE o.kind='stock_baseline' AND o.stock_type_id=st.id
+             AND (o.created_at AT TIME ZONE 'Europe/Moscow')::date=(SELECT (shipped_at AT TIME ZONE 'Europe/Moscow')::date FROM refill_shipments ORDER BY shipped_at DESC,id DESC LIMIT 1)) AS baseline
             FROM stock_types st LEFT JOIN balances b ON b.stock_type_id=st.id
             LEFT JOIN locations l ON l.id=b.location_id AND l.active
             LEFT JOIN locations s ON s.id=l.parent_id AND s.active AND NOT s.is_refill AND NOT l.is_refill
@@ -163,6 +176,7 @@ def operate(data: Operation):
     if data.kind in ('issue','replace') and (not data.issued_model_id or not data.location_id):
         raise HTTPException(400, 'Выберите картридж и место выдачи')
     with db() as c:
+        c.execute('SELECT pg_advisory_xact_lock(48321, 1)')
         if data.auditorium_id is not None:
             if not c.execute("SELECT 1 FROM locations WHERE id=%s AND kind='auditorium' AND active",(data.auditorium_id,)).fetchone():
                 raise HTTPException(400,'Аудитория в адресе не найдена')
@@ -420,6 +434,7 @@ def stock(data: Stock, request: Request):
         if data.expected_quantity is not None and before != data.expected_quantity: raise HTTPException(409,'Текущий остаток изменился. Выберите ячейку ещё раз.')
         c.execute('UPDATE balances SET quantity=%s WHERE stock_type_id=%s AND location_id=%s',(data.quantity,data.stock_type_id,data.location_id))
         c.execute("INSERT INTO operations(kind,stock_type_id,location_id,quantity,note) VALUES ('adjustment',%s,%s,%s,%s)",(data.stock_type_id,data.location_id,abs(data.quantity-before),f'{before} → {data.quantity}: {data.note.strip()}'))
+        record_stock_baseline(c, data.stock_type_id)
     return {'ok':True}
 
 class StockLine(BaseModel):
@@ -450,6 +465,7 @@ def update_cell_stock(data: CellStockUpdate, request: Request):
             c.execute('UPDATE balances SET quantity=%s WHERE stock_type_id=%s AND location_id=%s',(item.quantity,item.stock_type_id,data.location_id))
             note=f'{before} → {item.quantity}'+(f': {data.note.strip()}' if data.note.strip() else '')
             c.execute("INSERT INTO operations(kind,stock_type_id,location_id,quantity,note) VALUES ('adjustment',%s,%s,%s,%s)",(item.stock_type_id,data.location_id,abs(item.quantity-before),note))
+            record_stock_baseline(c, item.stock_type_id)
     return {'ok':True}
 
 class MoveStock(BaseModel):
@@ -514,8 +530,8 @@ def history(request: Request, page: int = 1, limit: int = 20):
     admin(request)
     if page < 1 or limit not in (10, 20, 50): raise HTTPException(400, 'Неверные параметры страницы')
     with db() as c:
-        total = c.execute('SELECT count(*) AS n FROM operations').fetchone()['n']
-        rows = c.execute('''SELECT o.*,r.name AS returned_model,coalesce(recorded.name,st.name,i.name) AS issued_model,l.name AS location FROM operations o LEFT JOIN models r ON r.id=o.returned_model_id LEFT JOIN models i ON i.id=o.issued_model_id LEFT JOIN stock_types recorded ON recorded.id=o.stock_type_id LEFT JOIN stock_types st ON st.group_id=i.group_id OR st.model_id=i.id LEFT JOIN locations l ON l.id=o.location_id ORDER BY o.id DESC LIMIT %s OFFSET %s''', (limit,(page-1)*limit)).fetchall()
+        total = c.execute("SELECT count(*) AS n FROM operations WHERE kind <> 'stock_baseline'").fetchone()['n']
+        rows = c.execute('''SELECT o.*,r.name AS returned_model,coalesce(recorded.name,st.name,i.name) AS issued_model,l.name AS location FROM operations o LEFT JOIN models r ON r.id=o.returned_model_id LEFT JOIN models i ON i.id=o.issued_model_id LEFT JOIN stock_types recorded ON recorded.id=o.stock_type_id LEFT JOIN stock_types st ON st.group_id=i.group_id OR st.model_id=i.id LEFT JOIN locations l ON l.id=o.location_id WHERE o.kind <> 'stock_baseline' ORDER BY o.id DESC LIMIT %s OFFSET %s''', (limit,(page-1)*limit)).fetchall()
         return {'items': rows, 'total': total, 'page': page, 'limit': limit}
 
 @app.get('/api/admin/balances')
@@ -545,6 +561,7 @@ def refill_shipments(request: Request):
 def ship_refills(request: Request):
     admin(request)
     with db() as c:
+        c.execute('SELECT pg_advisory_xact_lock(48321, 1)')
         # Serialize with returns, including inserts for models not yet in the table.
         c.execute('LOCK TABLE refill_balances IN SHARE ROW EXCLUSIVE MODE')
         items = c.execute('''SELECT coalesce(g.name,m.name) AS name,sum(r.quantity) AS quantity
@@ -556,6 +573,7 @@ def ship_refills(request: Request):
         if not items:
             raise HTTPException(409, 'Нет пустых картриджей для отгрузки')
         shipment = c.execute('INSERT INTO refill_shipments DEFAULT VALUES RETURNING id').fetchone()
+        record_stock_baseline(c)
         for item in items:
             c.execute('INSERT INTO refill_shipment_items(shipment_id,name,quantity) VALUES (%s,%s,%s)',
                       (shipment['id'],item['name'],item['quantity']))
