@@ -129,6 +129,7 @@ textarea{box-sizing:border-box;font:inherit;border:1px solid #bdcfca;border-radi
 .employee-cabinet .map-cell:not(:disabled):hover{background:#c9eed6;color:#174e3c}
 .employee-cabinet .map-cell.map-refill-active:hover{background:#ffcf80;color:#6b3900}
 .operation-picker{margin-bottom:12px}.operation-buttons{max-width:260px!important;gap:6px!important}.operation-buttons label,.operation-buttons label:first-child,.operation-buttons label:not(:first-child){flex:1 1 0!important;margin:0}.operation-buttons span{min-height:30px;height:auto;padding:4px 10px;font-size:.85rem}
+.operation-buttons{max-width:460px!important}.operation-buttons label:first-child{flex:0 1 250px!important}.operation-buttons label:not(:first-child){flex:0 0 145px!important;margin-left:auto!important}.operation-buttons small{font-size:.65rem;font-weight:400;margin-top:2px}.employee-it-link{display:flex;justify-content:flex-end;margin:4px 0 18px;padding:0 4px}
 .employee-cabinet .map-cell.cell-selected,.employee-cabinet .map-cell.cell-selected:hover{background:#62c986;color:#103d25}
 .employee-cabinet .map-cell.refill-selected,.employee-cabinet .map-cell.refill-selected:hover{background:#f9ad46;color:#532900}
 .employee-cabinet .map-cell:not(.cell-selected):not(.refill-selected) .take-action,.employee-cabinet .map-cell:not(.cell-selected):not(.refill-selected) .return-action{outline:2px solid #d52020;outline-offset:2px}
