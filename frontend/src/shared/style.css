@@ -14,6 +14,9 @@
 
 textarea{box-sizing:border-box;font:inherit;border:1px solid #bdcfca;border-radius:8px;padding:11px;width:100%;resize:vertical}
 
+.required-mark{color:#b3261e;font-weight:800}.required-check{display:flex;align-items:flex-start;gap:8px;margin:10px 0;color:#263f3a}.required-check input{width:auto;flex:none;margin-top:3px;accent-color:#b3261e}.required-check small{color:#b3261e;font-weight:600}.employee-confirmations{margin-top:14px;padding:10px 12px;border:1px solid #f0b8b2;border-radius:8px;background:#fff8f7}.employee-confirmations .required-check{margin:6px 0}.employee-confirmations .required-check:has(input:not(:checked)){color:#8d302b}.employee-map-locked{opacity:.72}.employee-map-locked[aria-disabled="false"]{opacity:1}
+.operation-buttons{max-width:260px;gap:6px}.operation-buttons label{flex:1}.operation-buttons span{min-height:30px;padding:4px 10px;font-size:.85rem}.employee-map-locked .map-cell{cursor:default}
+
 .admin-tabs{border-bottom:2px solid #aebfb8;gap:4px;padding:0 6px}.admin-tabs button{border:1px solid #aebfb8;border-bottom:0;border-radius:9px 9px 0 0;background:#e8efeb;color:#345148;margin:0;padding:12px 20px;position:relative;top:2px}.admin-tabs button:hover{background:#d5e8dd}.admin-tabs button.active{background:white;color:#176b59;border-bottom:2px solid white;box-shadow:inset 0 4px #176b59}.admin-tabs button:focus-visible{outline:3px solid #d88a23;outline-offset:2px}.catalog-actions{display:flex;gap:10px;flex-wrap:wrap}.catalog-actions button{width:auto}.catalog-actions .danger{background:#a5322b}.catalog-actions .danger:hover{background:#7f211d}
 
 /* Shelf labels and cell numbers occupy consistent positions in every map. */
@@ -125,6 +128,7 @@ textarea{box-sizing:border-box;font:inherit;border:1px solid #bdcfca;border-radi
 /* The action, rather than the whole cell, responds to hover. */
 .employee-cabinet .map-cell:not(:disabled):hover{background:#c9eed6;color:#174e3c}
 .employee-cabinet .map-cell.map-refill-active:hover{background:#ffcf80;color:#6b3900}
+.operation-picker{margin-bottom:12px}.operation-buttons{max-width:260px!important;gap:6px!important}.operation-buttons label,.operation-buttons label:first-child,.operation-buttons label:not(:first-child){flex:1 1 0!important;margin:0}.operation-buttons span{min-height:30px;height:auto;padding:4px 10px;font-size:.85rem}
 .employee-cabinet .map-cell.cell-selected,.employee-cabinet .map-cell.cell-selected:hover{background:#62c986;color:#103d25}
 .employee-cabinet .map-cell.refill-selected,.employee-cabinet .map-cell.refill-selected:hover{background:#f9ad46;color:#532900}
 .employee-cabinet .map-cell:not(.cell-selected):not(.refill-selected) .take-action,.employee-cabinet .map-cell:not(.cell-selected):not(.refill-selected) .return-action{outline:2px solid #d52020;outline-offset:2px}

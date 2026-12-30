@@ -5,3 +5,8 @@ __pycache__/
 .DS_Store
 cartridges-export.sql
 cartridges-before-groups.sql
+# Дампы и экспорты PostgreSQL
+*.sql
+*.dump
+*.backup
+*.sql.gz
